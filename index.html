@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Forerunners Beverages</title>
+  <style>
+    body{font-family:Arial;margin:0;padding:0;background:#f7f7fb;color:#222}
+    header,footer{padding:10px 20px;background:#fff;box-shadow:0 0 10px rgba(0,0,0,0.05)}
+    header{display:flex;justify-content:space-between;align-items:center}
+    h1{margin:0;font-size:20px}
+    nav a{margin-right:10px;cursor:pointer;color:#0077cc;text-decoration:none}
+    .card{background:white;padding:10px;margin:10px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,0.05)}
+    .catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+    .item img{width:100%;height:120px;object-fit:cover;border-radius:8px}
+    button{cursor:pointer;border:none;padding:6px 10px;border-radius:6px;background:#0077cc;color:white;margin:2px}
+    button.out{background:#999}
+    input,select{margin:4px;padding:5px;border-radius:5px;border:1px solid #ccc}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Forerunners Beverages</h1>
+    <div>
+      <span id="cartCount">0</span> 🛒
+    </div>
+  </header>
+
+  <main style="padding:10px">
+    <nav>
+      <a id="navCatalog">Catalog</a>
+      <a id="navCart">Cart</a>
+      <a id="navCheckout">Checkout</a>
+      <a id="navOrders">My Orders</a>
+      <a id="navAdmin">Admin</a>
+    </nav>
+
+    <section id="catalog"></section>
+    <section id="cartPage" style="display:none"></section>
+    <section id="checkoutPage" style="display:none"></section>
+    <section id="ordersPage" style="display:none"></section>
+    <section id="adminPage" style="display:none">
+      <h3>Admin Access</h3>
+      <input id="adminPassInput" placeholder="Enter Admin Passkey" type="password">
+      <button id="adminPassBtn">Access Admin Panel</button>
+      <div id="adminPanel" style="margin-top:10px"></div>
+    </section>
+  </main>
+
+  <footer>
+    Service area: Rampur Bumper Mahestala → Nayabasti Mahestala. Cash payment only. ₹3 delivery per item.
+  </footer>
+
+  <script>
+    const ordersKey='fb_orders_v1';
+    const cartKey='fb_cart';
+    const userKey='fb_user';
+
+    const items={Snacks:[{name:'Lays Classic',price:5,img:'https://via.placeholder.com/150?text=Lays'},{name:'Bapuji Cake',price:10,img:'https://via.placeholder.com/150?text=Bapuji+Cake'}],Drinks:[{name:'Sprite',price:20,img:'https://via.placeholder.com/150?text=Sprite'},{name:'Thums Up',price:20,img:'https://via.placeholder.com/150?text=Thums+Up'}],Chocolates:[{name:'Dairy Milk',price:10,img:'https://via.placeholder.com/150?text=Dairy+Milk'},{name:'Hersheys',price:10,img:'https://via.placeholder.com/150?text=Hersheys',out:true}],Digestives:[{name:'Hajmola',price:2,img:'https://via.placeholder.com/150?text=Hajmola'}]};
+
+    let cart=JSON.parse(localStorage.getItem(cartKey)||'[]');
+    updateCartCount();
+
+    function updateCartCount(){document.getElementById('cartCount').textContent=cart.length;localStorage.setItem(cartKey,JSON.stringify(cart));}
+
+    function showCatalog(){hideAll();const c=document.getElementById('catalog');c.style.display='block';c.innerHTML='';for(const [cat,list] of Object.entries(items)){const sec=document.createElement('div');sec.innerHTML=`<h3>${cat}</h3>`;const wrap=document.createElement('div');wrap.className='catalog';list.forEach(it=>{const div=document.createElement('div');div.className='card item';div.innerHTML=`<img src="${it.img}"><h4>${it.name}</h4><div>₹${it.price}</div>`;const btn=document.createElement('button');btn.textContent=it.out?'Out of Stock':'Add to Cart';if(it.out){btn.disabled=true;btn.classList.add('out');}btn.onclick=()=>{cart.push(it);updateCartCount();alert(it.name+' added');};div.appendChild(btn);wrap.appendChild(div);});sec.appendChild(wrap);c.appendChild(sec);}}
+
+    function showCart(){hideAll();const p=document.getElementById('cartPage');p.style.display='block';p.innerHTML='<h3>Your Cart</h3>';if(!cart.length){p.innerHTML+='<div>Cart empty</div>';return;}let total=0;cart.forEach((i,index)=>{total+=i.price+3;const div=document.createElement('div');div.innerHTML=`${i.name} ₹${i.price}+₹3(delivery)`;const delBtn=document.createElement('button');delBtn.textContent='Remove';delBtn.onclick=()=>{cart.splice(index,1);updateCartCount();showCart();};div.appendChild(delBtn);p.appendChild(div);});p.innerHTML+=`<div><b>Total ₹${total}</b></div>`;const clearBtn=document.createElement('button');clearBtn.textContent='Clear Cart';clearBtn.onclick=()=>{cart=[];updateCartCount();showCart();};p.appendChild(clearBtn);}
+
+    function showCheckout(){hideAll();const user=JSON.parse(localStorage.getItem(userKey)||'null');const p=document.getElementById('checkoutPage');p.style.display='block';let total=cart.reduce((a,c)=>a+c.price+3,0);p.innerHTML=`<h3>Checkout</h3><input id='chkName' placeholder='Name' value='${user?user.name:''}'><input id='chkPhone' placeholder='Phone' value='${user?user.phone:''}'><input id='chkLoc' placeholder='Location'><div>Total ₹${total}</div><button id='placeOrder'>Place Order</button>`;document.getElementById('placeOrder').onclick=()=>{const name=document.getElementById('chkName').value.trim();const phone=document.getElementById('chkPhone').value.trim();const loc=document.getElementById('chkLoc').value.trim();if(!name||!phone||!loc)return alert('Fill all fields');const orders=JSON.parse(localStorage.getItem(ordersKey)||'[]');orders.push({id:Date.now(),items:cart,total,customer:{name,phone,loc},date:new Date().toISOString(),delivered:false});localStorage.setItem(ordersKey,JSON.stringify(orders));localStorage.setItem(userKey,JSON.stringify({name,phone}));cart=[];updateCartCount();alert('Thank you! Order placed.');};}
+
+    function showOrders(){hideAll();const user=JSON.parse(localStorage.getItem(userKey)||'null');const p=document.getElementById('ordersPage');p.style.display='block';const orders=JSON.parse(localStorage.getItem(ordersKey)||'[]');if(!user){p.innerHTML='Please checkout once to create your account.';return;}const list=orders.filter(o=>o.customer.phone===user.phone);if(!list.length){p.innerHTML='No orders yet.';return;}p.innerHTML='<h3>My Orders</h3>';list.forEach(o=>{let itemsList=o.items.map(i=>`${i.name} (₹${i.price}+₹3)`).join(', ');p.innerHTML+=`<div class='card'><div>Order ID: ${o.id}</div><div>${itemsList}</div><div>Total ₹${o.total}</div><div>Status: ${o.delivered?'Delivered':'Pending'}</div><div>${new Date(o.date).toLocaleString()}</div></div>`});}
+
+    function showAdmin(){hideAll();const a=document.getElementById('adminPage');a.style.display='block';document.getElementById('adminPanel').innerHTML='';}
+
+    document.getElementById('adminPassBtn').addEventListener('click',()=>{
+      const pass=document.getElementById('adminPassInput').value.trim();
+      const panel=document.getElementById('adminPanel');
+      if(pass!=='18810'){panel.innerHTML='<div style="color:red">Wrong passkey</div>';return;}
+      renderAdminPanel();
+    });
+
+    function renderAdminPanel(){
+      const panel=document.getElementById('adminPanel');
+      const orders=JSON.parse(localStorage.getItem(ordersKey)||'[]');
+      if(!orders.length){panel.innerHTML='<div>No orders yet</div>';return;}
+      panel.innerHTML='<h3>All Orders</h3><input id="searchInput" placeholder="Search by name or phone"><select id="filterStatus"><option value="all">All</option><option value="pending">Pending</option><option value="delivered">Delivered</option></select><button id="applyFilter">Apply</button>';
+
+      function displayOrders(list){
+        panel.querySelectorAll('.orderCard').forEach(e=>e.remove());
+        list.forEach((o,index)=>{
+          const itemsList=o.items.map(i=>`${i.name} (₹${i.price}+₹3)`).join(', ');
+          const div=document.createElement('div');
+          div.className='card orderCard';
+          div.innerHTML=`<div><b>${o.customer.name}</b> (${o.customer.phone}) - ${o.customer.loc}</div><div>${itemsList}</div><div>Total ₹${o.total}</div><div>Status: ${o.delivered?'Delivered':'Pending'}</div><div>${new Date(o.date).toLocaleString()}</div>`;
+          const btnMark=document.createElement('button');
+          btnMark.textContent='Mark Delivered';
+          btnMark.onclick=()=>{
+            o.delivered=true;
+            localStorage.setItem(ordersKey,JSON.stringify(orders));
+            renderAdminPanel();
+          };
+          const btnDel=document.createElement('button');
+          btnDel.textContent='Delete Order';
+          btnDel.onclick=()=>{
+            if(confirm('Delete this order?')){
+              orders.splice(index,1);
+              localStorage.setItem(ordersKey,JSON.stringify(orders));
+              renderAdminPanel();
+            }
+          };
+          div.appendChild(btnMark);
+          div.appendChild(btnDel);
+          panel.appendChild(div);
+        });
+      }
+
+      displayOrders(orders);
+
+      document.getElementById('applyFilter').onclick=()=>{
+        const search=document.getElementById('searchInput').value.toLowerCase();
+        const status=document.getElementById('filterStatus').value;
+        let filtered=orders.filter(o=>o.customer.name.toLowerCase().includes(search)||o.customer.phone.includes(search));
+        if(status==='pending') filtered=filtered.filter(o=>!o.delivered);
+        else if(status==='delivered') filtered=filtered.filter(o=>o.delivered);
+        displayOrders(filtered);
+      };
+    }
+
+    function hideAll(){['catalog','cartPage','checkoutPage','ordersPage','adminPage'].forEach(id=>document.getElementById(id).style.display='none');}
+
+    document.getElementById('navCatalog').onclick=showCatalog;
+    document.getElementById('navCart').onclick=showCart;
+    document.getElementById('navCheckout').onclick=showCheckout;
+    document.getElementById('navOrders').onclick=showOrders;
+    document.getElementById('navAdmin').onclick=showAdmin;
+
+    showCatalog();
+  </script>
+</body>
+</html>
